@@ -42,26 +42,24 @@ than multiplying their marginal distributions.
 
 ### Next deliverable — Compose experiments
 
-1. Define stage contracts in the React-independent engine (#4): input/output
-   types, required and retained information, configuration validation, exact
-   evaluation, and explicit limits. Document face information, reroll eligibility,
-   and aggregation information loss. Catch incompatible types in the API and
-   invalid configurations before evaluation.
-2. Compose the existing calculator example through the API (#5), preserving its
-   exact distributions and configuration behavior. Code defines and reorders
-   stages; the workbench displays names, stage selection, results, and actionable
-   errors. Full visual chain editing and browser-provided scripts are deferred.
-3. Document a complete experiment and small extension. Describe how dependent
-   pools and resolution fit the contracts without implementing every future
-   operation in this first deliverable.
-4. Verify against the existing calculator and independent small-case enumeration.
-   Test retained state, a meaningful stage-order difference, invalid connections,
-   invalid configuration, and explicit limit failures. Run typecheck, lint,
-   tests, and build; add mathematical verification (#12) alongside this work.
+Follow [ADR 0005](adr/0005-explicit-state-aggregation.md) and the
+[story and task criteria](probability-lab-backlog.md).
 
-**Done:** a developer can define and extend a named experiment in TypeScript
-and inspect its exact stage results. Dependent pools, opposing resolution, and
-deep path explanations are subsequent deliverables.
+1. **#4 — Compose and inspect experiments.** Define typed stages before
+   evaluation. Generate grouped D6 outcomes directly and merge equivalent
+   states using explicit keys. Demonstrate selection, reroll and classification
+   without losing eligibility. Keep inspection separate from projections.
+   Validate predictable errors up front and enforce independent limits on
+   expansion, active states, total work and retained results.
+2. **#5 — Migrate the calculator.** Integrate named stage inspection and
+   actionable errors in the workbench. Verify exact distributions and settings
+   across 1–12 D6 before retiring the fixed pipeline. A bounded example can
+   support migration but cannot establish parity.
+
+**Done** when developers can run and extend a documented TypeScript experiment
+and calculator users can inspect exact stage results across supported settings.
+Verify individual stages with independent small cases from #12. Dependent pools,
+opposing resolution and deep explanations remain subsequent deliverables.
 
 ### Milestone completion examples
 

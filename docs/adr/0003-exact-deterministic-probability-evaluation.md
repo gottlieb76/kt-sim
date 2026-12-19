@@ -3,6 +3,9 @@
 Status: Accepted
 Date: 2026-11-09
 
+[ADR 0005](0005-explicit-state-aggregation.md) defines how a single evaluator combines equivalent states
+while preserving this exactness contract.
+
 ## Context and goal
 
 KT-Sim is a decision tool: comparisons and explanations must be mathematically

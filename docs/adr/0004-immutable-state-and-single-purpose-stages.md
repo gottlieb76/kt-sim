@@ -2,13 +2,19 @@
 
 Status: Accepted
 Date: 2026-11-09
+Updated: 2026-12-18
+
+This amendment replaces mandatory individual die IDs and complete roll
+histories with explicit tracking of changes that affect later operations or
+inspection. [ADR 0005](0005-explicit-state-aggregation.md) defines how the
+evaluator aggregates equivalent states under this contract.
 
 ## Context and goal
 
 The next [Compose experiments deliverable](../roadmap.md#next-deliverable--compose-experiments)
-needs inspectable, typed stage contracts. Counts alone cannot establish which die
-was rerolled or distinguish a rolled face from a rule-assigned outcome. Losing
-this information can invalidate later rules despite conserving probability mass.
+needs inspectable, typed stage contracts. Two dice can show the same face but
+have different reroll eligibility. Face counts alone lose that distinction.
+Tracking how many dice in each group have already been rerolled preserves it.
 
 Apply the responsibility boundaries of [ADR 0002](0002-clean-architecture-and-solid-principles.md)
 and the exact evaluation contract of [ADR 0003](0003-exact-deterministic-probability-evaluation.md).
@@ -29,12 +35,19 @@ sharing is allowed only for immutable data. TypeScript `readonly` alone does not
 establish runtime immutability; implementation must protect the contract at public
 boundaries and verify it with regression tests.
 
-Retain stable die identity and complete ordered roll provenance, including original
-and replacement faces and the stages responsible. A reroll changes the current
-face in a successor snapshot, preserving the previous snapshot and the relationship
-between the original roll and replacement. Eligibility rules inspect this explicit
-provenance: a rule forbidding another reroll cannot be bypassed by treating the
-replacement as a new die. Keep shared budgets and selection policies explicit.
+### Track changes that affect later decisions
+
+Individual die IDs are optional. Group interchangeable dice by the facts that
+matter to subsequent operations and promised inspection. For a once-per-die
+reroll rule, retain reroll status alongside each relevant face or outcome.
+A pool-wide count of rerolls spent cannot establish which faces remain eligible.
+
+For example, start with two original fours. Select one and roll another four.
+The successor contains one eligible original four and one ineligible replacement
+four. Only the original can be selected again. Decrement the selected group and
+add the replacement to the rerolled group even when the face stays the same.
+Reclassification and assignment preserve that status. Keep shared budgets and
+selection policies explicit.
 
 ### One semantic operation per stage
 
@@ -63,7 +76,7 @@ A later assignment stage may change a normal success to a miss without changing
 the face, its roll provenance, or the earlier classification snapshot. Retain the
 interpretation change and its rule or policy reference for inspection.
 
-Interpretations refer to the die revision they describe. Rerolling a classified die
+Interpretations apply to the current roll. Rerolling a classified die
 must invalidate its current interpretation; a separate classification stage must
 interpret the replacement before a consumer can use that outcome. Earlier
 interpretations remain historical facts rather than labels for the replacement.
@@ -71,15 +84,13 @@ An assignment based on a classified success requires a valid current classificat
 
 For example, one possible branch is:
 
-1. **Roll three dice:** die A = 2, B = 3, C = 5; no outcomes assigned.
-2. **Reroll one die:** an explicit policy selects A; it becomes 1 with provenance
-   `2 → 1`. B and C retain their faces. Under a once-per-die rule, A is ineligible
-   for another reroll.
-3. **Classify at 3+:** A is a miss; B and C are normal successes under this
-   example's configuration.
-4. **Assign one success as a miss:** an explicit special-rule policy selects B.
-   Its face remains 3; its current assigned outcome is miss, and its previous
-   normal-success interpretation remains inspectable.
+1. **Roll three dice** showing 2, 3 and 5.
+2. **Reroll the two** under a policy selecting the lowest eligible face. The
+   replacement shows 1 and is ineligible for another reroll.
+3. **Classify at 3+** to obtain one miss and two normal successes.
+4. **Assign one success as a miss** by choosing the lowest successful face.
+   The 3 keeps its face and eligibility. Its previous classification remains
+   inspectable in the preceding stage.
 
 Each step creates a successor state; none rewrites a previous step. Evaluation
 includes all legal random alternatives with exact weights, not just this example.
@@ -89,10 +100,10 @@ includes all legal random alternatives with exact weights, not just this example
 Evaluate a selection policy against each branch's complete current pool, retaining
 the information it needs, such as equal face values, valid interpretations, and
 reroll eligibility. Record the choice as immutable state: the policy or rule
-reference, selected face where applicable, stable target die IDs, and the input
-revision to which the choice applies. The execution stage validates that the
-selection is still applicable and legal before generating replacements. Do not
-reselect targets as replacement results appear within the same reroll operation.
+reference, selected face where applicable, target counts per eligible group,
+and the input revision. Before rolling, reject stale selections, unavailable
+targets and choices exceeding the budget. Keep the selection fixed while
+generating replacements.
 
 A deterministic policy produces one choice per input branch and adds no random
 probability. Alternative player choices are separate policies or decision
@@ -108,26 +119,23 @@ chooses the largest eligible failed-face group, breaks ties by lowest face, and
 rerolls all eligible dice in that group; it selects nothing when none qualify.
 It is an illustrative policy, not a universally optimal strategy.
 
-1. **Roll four dice:** one branch has `A:1, B:2, C:2, D:6`.
-2. **Select reroll targets:** inspect the pool, choose face 2, and record IDs B
-   and C. Selecting face 1 would also be legal but is not this policy's choice.
-3. **Reroll selected dice:** enumerate the 36 ordered replacement pairs with
-   conditional probability `1/36` each. One successor is
-   `A:1, B:2→3, C:2→5, D:6`. Both B and C retain their identity and reroll history,
-   even if a replacement has the same face as its original roll.
-4. **Classify:** interpret current faces; this successor has one miss, two normal
-   successes, and one critical success.
+1. **Roll four dice** giving the face multiset `1, 2, 2, 6`.
+2. **Select both eligible twos** by recording a target count of two for that
+   group. Selecting the one would also be legal under a different policy.
+3. **Reroll the selected group.** One successor contains original faces 1 and 6
+   and replacement faces 3 and 5. Both replacements are ineligible.
+4. **Classify** to obtain one miss, two normal successes and one critical success.
 
 The selection policy may inspect faces against an explicit hit threshold without
 assigning outcomes. If it consumes assigned interpretations instead, classification
 must precede selection and rerolled dice need classification again afterwards.
 
-For four independent fair D6s, each ordered initial branch has probability
-`1/1296`; each complete ordered path through this particular two-die reroll has
-probability `1/1296 × 1/36 = 1/46656`. Other initial branches may select different
-numbers of dice and therefore have different conditional expansions. Accumulate
-final probabilities as a sum over initial pools of their probability multiplied
-by the conditional probability of the outcome under that pool's recorded choice.
+For four independent fair D6s, 12 ordered rolls give this initial multiset,
+so its probability is `12/1296`. The replacement pair 3 and 5 can occur in
+either order, with combined conditional probability `2/36`. This transition
+contributes `12/1296 × 2/36 = 1/1944` to the successor. Sum contributions
+from all initial pools that reach the same retained state.
+
 Replacement rolls are independent conditional on selection; selection is dependent
 on the joint initial pool. Do not substitute an independent per-die reroll chance.
 
@@ -137,16 +145,12 @@ Retain upstream random values needed by downstream stages. Never replace a rando
 pool size with its expectation or combine shared dependencies as independent
 marginals. Counts are derived views, not replacements for required die facts.
 For example, hit/miss totals cannot distinguish failed faces 1 and 2 for a
-same-face selection policy. Face histograms may suffice for restricted calculations,
-but do not replace die identity and provenance required by this history contract.
+same-face selection policy. Group dice only when all required facts agree.
 
-Aggregation is permitted only when merged states are equivalent for all supported
-downstream operations and the promised inspection detail is preserved. Full-history
-inspection must retain contributing histories explicitly; counts cannot reconstruct
-them. A deliberately reduced representation must declare its information loss and
-reject stages or inspection requests needing discarded facts. It must not claim
-to implement this complete-history state contract. Use explicit limits when keeping
-the required information is too expensive.
+Merge states only when they are equivalent for downstream operations and
+promised inspection. Declare any information loss and reject requests for
+discarded facts. If full histories are promised, retain them explicitly.
+Use explicit limits when keeping the required information is too expensive.
 
 ## Alternatives and tradeoffs
 
@@ -169,8 +173,8 @@ contracts. Document reduced legacy representations honestly; do not silently
 upgrade their claims. Rules illustrated here specify architectural capabilities,
 not delivery of named game rules or deep explanation UI in the next story.
 
-Verify that successor creation cannot alter prior snapshots; stable identity and
-provenance survive rerolls; a once-per-die rule rejects rerolling a replacement;
+Verify that successor creation cannot alter prior snapshots; same-face replacements
+remain distinct from eligible originals; a once-per-die rule rejects rerolling a replacement;
 classification is separate from rolling; rerolls invalidate current classification;
 and assignments change interpretation without changing faces. Test a meaningful
 stage-order difference, missing state requirements, conditional dependencies, and

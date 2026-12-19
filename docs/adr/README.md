@@ -16,6 +16,7 @@ decision.
 - [0002: Clean architecture and pragmatic SOLID principles](0002-clean-architecture-and-solid-principles.md) — Accepted.
 - [0003: Exact, deterministic probability evaluation](0003-exact-deterministic-probability-evaluation.md) — Accepted.
 - [0004: Immutable state and single-purpose stages](0004-immutable-state-and-single-purpose-stages.md) — Accepted.
+- [0005: Exact evaluation with explicit state aggregation](0005-explicit-state-aggregation.md) — Accepted.
 
 Capture enough context for someone to understand the decision, alternatives,
 consequences, and how it will be validated. Larger refactorings should describe
