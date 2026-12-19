@@ -64,52 +64,68 @@ Roadmap: `docs/roadmap.md`. D6 first; exact arithmetic. Generic experiment expor
 
 GitHub: [#4](https://github.com/gottlieb76/kt-sim/issues/4)
 
-Part of Milestone 1 — Probability Lab: the base engine (#14).
+Milestone 1 — Probability Lab (#14) → Compose experiments → Story #4.
 
-Specify the typed TypeScript contracts for named stages, input requirements, retained state, and inspectable results. Keep the implementation in src/engine independent of React and named game rules.
+A developer can define, extend and inspect a bounded D6 experiment in TypeScript
+without depending on React or game rules. Deliver this story before #5 so the
+workbench can rely on one exact contract for composition and inspection.
 
-Acceptance criteria:
-- [ ] Describe contracts for roll, classify, reroll, transform, resolve, and query stages; implement the composition foundation without implementing every future operation.
-- [ ] Make face-level information, original-versus-rerolled dice, and aggregation information loss explicit.
-- [ ] Catch incompatible state types through the typed API; reject invalid configuration and unmet information requirements before evaluation.
-- [ ] Retain upstream values deliberately; distinguish conditional dependent pools from independent pool combinations.
-- [ ] Use exact fractions and explicit evaluation limits; report failures without partial or approximate distributions.
-- [ ] Document how dependent-pool and resolution extensions can use the contract.
-- [ ] Provide a small deterministic extension and contract tests; do not execute arbitrary browser-provided scripts.
+The [existing engine](probability-engine.md) provides immutable complete-history
+operations and a fixed calculator that aggregates counts. Generalize the existing
+aggregation capability under [ADR 0004](adr/0004-immutable-state-and-single-purpose-stages.md)
+and [ADR 0005](adr/0005-explicit-state-aggregation.md). Individual IDs are optional.
+Keep identities and histories where the experiment promises them.
 
-Implementation progress (tech debt #20): the bounded complete-history API now
-provides immutable die snapshots and separate roll/select/reroll/classify/assign
-operations, typed state requirements, explicit limits, and independent examples.
-The reduced calculator remains a separate representation; general experiment
-orchestration and workbench integration are still pending. These partial foundations
-do not mark the complete acceptance criteria as delivered.
+### Acceptance criteria for #4
 
-Next deliverable: Compose experiments. Implement before #5; add independent small-case verification from #12 alongside it. Preserve the existing calculator behavior during migration.
+- [ ] Define an immutable initial state and ordered, named stages in code. Declare inputs, outputs and required facts. Allow compatible stages to be added, omitted or reordered before evaluation.
+- [ ] Reject incompatible connections in compile-time tests. Reject known configuration, information and size errors before any expansion. Check branch-dependent choices during evaluation.
+- [ ] Publish immutable, ordered exact results for every stage only on success. A summary grouped by hits still permits later selection by face. An explicit projection to counts removes that capability and preserves earlier results. Failures identify the stage, reason and correction without partial results.
+- [ ] Demonstrate separate grouped roll, selection, reroll and classification stages. Record policy, input revision and selected counts by group. Rerolling one of two fours into a four leaves only one eligible original. Reject stale choices and invalidate rerolled classifications.
+- [ ] Generate the 792 face histograms for seven interchangeable fair D6s directly. Sum exact parent weights times conditional probabilities for equal canonical states. Keep distinct eligibility, shared budgets and required upstream values separate. Only explicit projections discard facts.
+- [ ] Bound alternatives per operation per parent, distinct active states per stage, cumulative generated transitions before merging and cumulative retained outcomes across stages. Exercise each boundary and failure independently. Never truncate, approximate or silently switch retention strategies.
+- [ ] Publish a runnable example and a pure deterministic extension. Show two valid orders of the same operations with different independently established outcomes. Protect earlier snapshots and nested extension data from mutation.
+- [ ] Document roll, select, reroll, classify, transform/assign, resolve and query responsibilities. Explain how #18 uses retained branch counts including zero and how #8 preserves joint inputs and explicit policies. Distinguish shared dependencies from independent pools.
+- [ ] Keep existing 1–12 D6 calculator behavior intact. Document the capabilities and limits of each representation. Preserve explicit failures for unsupported complete-history requests.
+- [ ] Compare small grouped cases at every stage with independent ordered enumeration or known results. Check reduced bigint fractions, nonnegative normalized conditional and combined distributions, dice counts and required merges and distinctions. Complete the verification tasks below.
 
-Roadmap: `docs/roadmap.md`. D6 first; exact arithmetic. Generic experiment export/import and save/share remain deferred.
+### Tasks within #4
+
+These tasks contribute to one release. Start with the contract review and
+coordinate composition and validation before editing shared engine files.
+
+| Task | Responsibility and evidence |
+| --- | --- |
+| [#22](https://github.com/gottlieb76/kt-sim/issues/22) | Engineer and Architect map acceptance gaps, reconcile scope against ADRs 0001–0005 and review the contract before implementation. |
+| [#23](https://github.com/gottlieb76/kt-sim/issues/23) | Engineer implements typed composition, explicit aggregation, grouped D6 operations and named results with focused tests. |
+| [#24](https://github.com/gottlieb76/kt-sim/issues/24) | Engineer validates the plan and runtime state, sets and tests all four budgets and verifies failure handling. Security reviews inputs, key collisions, immutability and resource use. |
+| [#25](https://github.com/gottlieb76/kt-sim/issues/25) | Engineer supplies public examples and independent mathematical checks from #12, including ordering, eligibility and information loss. |
+| [#26](https://github.com/gottlieb76/kt-sim/issues/26) | Engineer updates engine documentation and roadmap progress and records typecheck, lint, test and build results. |
+| [#27](https://github.com/gottlieb76/kt-sim/issues/27) | Independent tester challenges assumptions, exercises acceptance scenarios on the delivered revision and verifies fixes. Address material findings and explicitly record any remaining security risks for a maintainer decision before acceptance. |
 
 ## Next / Compose experiments — Compose code-first experiments and inspect stages
 
 GitHub: [#5](https://github.com/gottlieb76/kt-sim/issues/5)
 
-Part of Milestone 1 — Probability Lab: the base engine (#14).
+Milestone 1 — Probability Lab (#14) → Compose experiments → Story #5. Depends on #4.
 
-Depends on #4. Next deliverable: Compose experiments.
+A calculator user can inspect how each stage changes the odds while keeping
+the current settings and exact results. A bounded example may coexist with
+the fixed calculator during migration. Completion requires calculator parity
+and workbench integration.
 
-Replace the fixed calculator pipeline with a code-defined experiment using a typed TypeScript API. Keep the workbench minimal; a full visual chain editor is deferred.
+### Acceptance criteria for #5
 
-Acceptance criteria:
-- [ ] Define named stages, their input requirements, and retained state in TypeScript; allow composition and supported reordering in code.
-- [ ] Reproduce the current roll/classify/reroll example with identical exact distributions and existing configuration behavior.
-- [ ] Expose stage names, exact distributions, and stage selection in the workbench.
-- [ ] Show actionable invalid-configuration and evaluation-limit errors without misleading partial results.
-- [ ] Document a complete small experiment and an extension example; no named game-rule linkage or arbitrary user script execution.
-- [ ] Verify a case where stage order changes the result, invalid connections, retained state, and unchanged calculator results.
-- [ ] Run typecheck, lint, tests, and build.
+- [ ] Express the calculator through #4's code-defined stages. Preserve configuration behavior and exact distributions at corresponding stages across 1–12 D6s, including threshold extremes, reroll policies and zero and maximum budgets.
+- [ ] Let users select named stages and inspect exact distributions. Explain supported limits and retained information. Never imply grouped counts can reconstruct individual paths.
+- [ ] Show actionable configuration and limit errors without stale or partial results. A valid correction restores the results.
+- [ ] Verify stage selection, accessible labels, keyboard use and responsive layout. Check calculator parity against the existing pipeline and independent small cases. Run typecheck, lint, tests and build.
+- [ ] Retire the specialized pipeline only after workbench integration and exact parity are verified. Update documentation and roadmap status.
 
-Dependent pool construction (#18), opposing resolution (#8), deep explanations (#3), and a richer visual builder are subsequent deliverables.
-
-Roadmap: `docs/roadmap.md`. D6 first; exact arithmetic. Generic experiment export/import and save/share remain deferred.
+Automatic inference of equivalent states, visual chain editing, browser-provided
+scripts, import/export, save/share and named game rules remain outside these
+stories. Dependent pools (#18), opposing resolution (#8), deep explanations
+(#3) and worker execution (#11) remain separate work.
 
 ## M1 / Ask and explain — Expand statistical summaries
 
