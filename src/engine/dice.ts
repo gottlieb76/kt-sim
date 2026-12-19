@@ -1,5 +1,5 @@
-import { certain, uniform } from './probability'
-import type { Distribution, Stage } from './probability'
+import { certain, uniform } from './probability.ts'
+import type { Distribution, Stage } from './probability.ts'
 
 export function die(sides = 6): Distribution<number> {
   if (!Number.isSafeInteger(sides) || sides < 1 || sides > 100_000) {

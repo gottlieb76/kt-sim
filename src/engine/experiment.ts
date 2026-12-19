@@ -1,6 +1,6 @@
-import { Fraction } from './fraction'
-import { certain } from './probability'
-import type { Distribution, Stage } from './probability'
+import { Fraction } from './fraction.ts'
+import { certain } from './probability.ts'
+import type { Distribution, Stage } from './probability.ts'
 
 export type DieOutcome = 'miss' | 'hit' | 'crit'
 export type RollFact = Readonly<{ face: number; stage: string }>

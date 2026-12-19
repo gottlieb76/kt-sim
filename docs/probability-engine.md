@@ -38,8 +38,56 @@ empty distributions, and distributions not summing exactly to one are rejected.
 The tree retains separate paths even when they reach equal values. Enumeration
 grows exponentially: a default limit of 100,000 active branches throws rather
 than silently approximating. `ProbabilityTree.from` accepts a custom limit as its
-third argument. Large dice pools will need a future aggregated evaluation strategy.
+third argument. Use grouped stages below when dice are interchangeable.
 This engine does not yet implement Kill Team combat resolution.
+
+## Composed experiments with explicit aggregation
+
+`defineExperiment` builds a reusable plan. Each `then` supplies a unique name,
+a typed conditional operation and a string key for its output state. Only
+`evaluate()` runs the stages. It returns an immutable tuple of named distributions
+in declaration order. A failing transition throws with the stage name and
+publishes no partial results.
+
+```ts
+import {
+  classifyPool, defineExperiment, emptyPool, poolKey, rerollGroup,
+  rollPool, selectGroup, summarize,
+} from './src/engine'
+
+const plan = defineExperiment(emptyPool())
+  .then('Roll', rollPool(2), poolKey)
+  .then('Select', selectGroup(4, 1), poolKey)
+  .then('Replace', rerollGroup(), poolKey)
+  .then('Classify', classifyPool(3, 6), poolKey)
+
+const [roll, selection, replacement, final] = plan.evaluate()
+const misses = summarize(final.distribution, pool => pool.classification.misses)
+misses.get(0)?.toString() // "41/108"
+```
+
+Each operation sees one retained state at a time. Equal successor keys combine
+across parents by adding exact parent times conditional weights. A key collision
+between structurally different snapshots fails. To discard facts, explicitly
+return a smaller state in a separate stage. For inspection, `summarize` creates
+a separate map and leaves the original distribution intact.
+
+Use deterministic callbacks and keys based on data values. Snapshots copy and
+freeze plain records with enumerable string fields, dense arrays and primitive
+data, and preserve immutable fractions. Avoid cycles, accessors and class instances.
+For extra context, wrap the pool in a record, carry that context through the
+transition and include it in the key. Grouped operations reject extra pool fields.
+
+`rollPool` generates fair D6 face counts directly (seven dice give 792 states).
+Each pool supports 0–12 dice. Separate six-entry histograms track originals
+and replacements. `selectGroup(face, budget)` chooses up to the budget from
+eligible originals of that face. Resolve the choice before other operations.
+Even a same-face replacement loses eligibility. Reclassify after a replacement.
+Prior distributions remain available, but grouped states do not retain joint paths.
+
+This code-first API is for trusted experiments. Whole-plan preflight and the
+four resource budgets remain with #24. The pool size limit alone does not bound
+total work or retained results. The workbench still uses the fixed calculator.
 
 ## Dice pool calculator
 

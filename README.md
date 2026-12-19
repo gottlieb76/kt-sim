@@ -26,6 +26,13 @@ npm run dev
 
 Open the local URL printed by Vite.
 
+### Terminal demo
+
+After `npm ci`, run `npm run demo` with Node.js 24. No dev server is needed.
+The [three examples](src/demo.ts) group seven D6s into 792 states, compare
+four-dice success probabilities before and after rerolling one 2, and track
+which fours remain eligible when replacements also show four.
+
 ### Accessing the development VM from your host machine
 
 Start the development server in the project directory on the VM:
