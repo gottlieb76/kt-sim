@@ -1,4 +1,4 @@
-import { Fraction } from './fraction'
+import { Fraction } from './fraction.ts'
 
 export type Weighted<T> = Readonly<{ value: T; probability: Fraction }>
 export type Distribution<T> = readonly Weighted<T>[]
@@ -14,7 +14,7 @@ export type Stage<Input, Output> = (value: Input) => Distribution<Output>
 const ONE = new Fraction(1)
 const ZERO = new Fraction(0)
 
-function validate<T>(distribution: Distribution<T>): void {
+export function validate<T>(distribution: Distribution<T>): void {
   if (distribution.length === 0) throw new Error('Distribution must not be empty')
   let total = ZERO
   for (const entry of distribution) {
@@ -90,11 +90,16 @@ export class ProbabilityTree<T> {
 
   /** Group by explicit keys, avoiding ambiguous object equality. */
   evaluate<K>(key: (value: T) => K): ReadonlyMap<K, Fraction> {
-    const totals = new Map<K, Fraction>()
-    for (const branch of this.branches) {
-      const outcome = key(branch.value)
-      totals.set(outcome, (totals.get(outcome) ?? ZERO).add(branch.probability))
-    }
-    return totals
+    return summarize(this.branches, key)
   }
+}
+
+/** Aggregate for inspection only. The returned map never drives execution. */
+export function summarize<T, K>(distribution: Distribution<T>, key: (value: T) => K): ReadonlyMap<K, Fraction> {
+  const totals = new Map<K, Fraction>()
+  for (const branch of distribution) {
+    const outcome = key(branch.value)
+    totals.set(outcome, (totals.get(outcome) ?? ZERO).add(branch.probability))
+  }
+  return totals
 }

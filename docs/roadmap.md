@@ -12,7 +12,10 @@ and stage inspection. The low-level tree supports typed state transitions and
 retained paths; the pool calculator aggregates counts and discards individual
 histories. Original eligible miss counts are retained to prevent rerolling replacements.
 A bounded, immutable complete-history stage API now separates rolling, selection,
-rerolling, classification, and assignment. Calculator orchestration is independent
+rerolling, classification, and assignment. The code-first experiment API (#23) now composes named stages,
+merges equivalent states and exposes exact intermediate distributions. Grouped
+D6 rolls, face selection, reroll and classification are available. Whole-plan
+preflight and cumulative limits remain open in #24. Calculator orchestration is independent
 of React and the workbench handles evaluation errors. These foundations partially
 implement Compose experiments; the workbench still uses the reduced fixed pipeline,
 and the deliverable is not yet complete. See the
