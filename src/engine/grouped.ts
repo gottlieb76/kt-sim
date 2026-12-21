@@ -1,3 +1,4 @@
+import { advanceRevision, planned, type Facts } from './planning.ts'
 import { Fraction } from './fraction.ts'
 import { certain, type Stage, type Weighted } from './probability.ts'
 
@@ -123,21 +124,50 @@ function add(a: readonly number[], b: readonly number[]) {
   return a.map((n, i) => n + b[i])
 }
 
+// Stars and bars: distributing n interchangeable dice over six faces.
+function histogramCount(n: number) {
+  return (n + 1) * (n + 2) * (n + 3) * (n + 4) * (n + 5) / 120
+}
+
+function groupedFacts(prior: Facts | undefined, initial: unknown, replacing = false): Facts {
+  if (prior && prior.kind !== 'grouped') throw new Error('Provide grouped dice before this stage')
+  const pool = initial as GroupedPool | undefined
+  const dice = pool === undefined ? prior?.dice : poolSize(pool, replacing)
+  const selected = pool === undefined ? prior?.selected : !!pool.selection
+  if (replacing && selected === false) throw new Error('Select eligible dice before rerolling')
+  if (!replacing && selected) throw new Error('Resolve the pending selection first')
+  return {
+    kind: 'grouped', selected: false, dice, alternatives: 1,
+    revision: advanceRevision(pool?.revision ?? prior?.revision),
+    freshDice: prior?.freshDice, minStates: prior?.minStates,
+    originals: pool?.originals ?? prior?.originals, replacementDice: prior?.replacementDice,
+  }
+}
+
 export function rollPool(count: number): Stage<GroupedPool, GroupedPool> {
   bounded(count, 0, 12, 'Dice count')
-  return input => {
+  return planned(input => {
     bounded(poolSize(input) + count, 0, 12, 'Pool size')
     if (count === 0) return certain(unchangedFaces(input))
     return histograms(count, bins =>
       snapshot(input.revision + 1, add(input.originals, bins), input.replacements))
-  }
+  }, (prior, initial) => {
+    const facts = groupedFacts(prior, initial)
+    const dice = (facts.dice ?? 0) + count
+    bounded(dice, 0, 12, 'Pool size')
+    const freshDice = (facts.freshDice ?? 0) + count
+    return {
+      ...facts, dice, alternatives: histogramCount(count), freshDice, minStates: histogramCount(freshDice) * histogramCount(facts.replacementDice ?? 0),
+      originals: count === 0 ? facts.originals : undefined,
+    }
+  }, () => histogramCount(count))
 }
 
 /** Select at most budget originals of one face, including none when no die qualifies. */
 export function selectGroup(face: number, budget: number): Stage<GroupedPool, SelectedPool> {
   bounded(face, 1, 6, 'Selected face')
   bounded(budget, 0, 12, 'Reroll budget')
-  return input => {
+  return planned(input => {
     poolSize(input)
     const selection = Object.freeze({
       policy: 'face' as const, face, budget,
@@ -146,30 +176,61 @@ export function selectGroup(face: number, budget: number): Stage<GroupedPool, Se
       inputKey: poolKey(input),
     })
     return certain(Object.freeze({ ...unchangedFaces(input), selection }))
+  }, (prior, initial) => {
+    const facts = groupedFacts(prior, initial)
+    const selectedCount = budget === 0 ? 0
+      : facts.originals && Math.min(budget, facts.originals[face - 1])
+    const choice = selectedCount === undefined ? undefined : { face, count: selectedCount }
+    return { ...facts, selected: true, choice }
+  })
+}
+
+function validateSelection(input: SelectedPool) {
+  poolSize(input, true)
+  const { selection, ...pool } = input
+  if (selection) bounded(selection.inputRevision, 0, Number.MAX_SAFE_INTEGER - 1, 'Selection revision')
+  if (!selection || selection.policy !== 'face' || selection.inputRevision !== input.revision - 1
+    || selection.inputKey !== poolKey({ ...pool, revision: selection.inputRevision })) {
+    throw new Error('Missing or stale choice. Select a face again before rerolling')
   }
+  checkFields(selection, ['policy', 'face', 'budget', 'count', 'inputRevision', 'inputKey'])
+  const { face, count, budget } = selection
+  bounded(face, 1, 6, 'Selected face')
+  bounded(budget, 0, 12, 'Reroll budget')
+  if (count !== Math.min(budget, input.originals[face - 1])) {
+    throw new Error('Invalid target count. Select eligible original dice within the budget')
+  }
+  return selection
+}
+
+function remainingOriginals(counts: readonly number[], face: number, count: number) {
+  const originals = [...counts]
+  originals[face - 1] -= count
+  return originals
 }
 
 export function rerollGroup(): Stage<SelectedPool, GroupedPool> {
-  return input => {
-    poolSize(input, true)
-    const { selection, ...pool } = input
-    if (!selection || selection.policy !== 'face' || selection.inputRevision !== input.revision - 1
-      || selection.inputKey !== poolKey({ ...pool, revision: selection.inputRevision })) {
-      throw new Error('Missing or stale choice. Select a face again before rerolling')
-    }
-    checkFields(selection, ['policy', 'face', 'budget', 'count', 'inputRevision', 'inputKey'])
-    const { face, count, budget } = selection
-    bounded(face, 1, 6, 'Selected face')
-    bounded(budget, 0, 12, 'Reroll budget')
-    const originals = [...input.originals]
-    if (count !== Math.min(budget, originals[face - 1])) {
-      throw new Error('Invalid target count. Select eligible original dice within the budget')
-    }
-    originals[face - 1] -= count
+  const size = (input: SelectedPool) => histogramCount(validateSelection(input).count)
+  return planned(input => {
+    const { face, count } = validateSelection(input)
+    const originals = remainingOriginals(input.originals, face, count)
     if (count === 0) return certain(unchangedFaces(input))
     return histograms(count, bins =>
       snapshot(input.revision + 1, originals, add(input.replacements, bins)))
-  }
+  }, (prior, initial) => {
+    const facts = groupedFacts(prior, initial, true)
+    const choice = initial === undefined ? prior?.choice : validateSelection(initial as SelectedPool)
+    if (!choice) return { kind: 'grouped', selected: false, dice: facts.dice, revision: facts.revision }
+    const { face, count } = choice
+    if (count === 0) return facts
+    // Replacement faces vary, but the original counts change deterministically.
+    // Successive replacements share a histogram rather than distinct roll paths.
+    const replacementDice = (facts.replacementDice ?? 0) + count
+    return {
+      ...facts, originals: facts.originals && remainingOriginals(facts.originals, face, count),
+      replacementDice, minStates: histogramCount(replacementDice), alternatives: histogramCount(count),
+    }
+  }, size)
 }
 
 function validateThresholds(hitTarget: number, critTarget: number) {
@@ -189,11 +250,11 @@ function classify(input: GroupedPool, hitTarget: number, critTarget: number): Po
 
 export function classifyPool(hitTarget: number, critTarget: number): Stage<GroupedPool, ClassifiedPool> {
   validateThresholds(hitTarget, critTarget)
-  return input => {
+  return planned(input => {
     poolSize(input)
     return certain(Object.freeze({
       ...snapshot(input.revision + 1, input.originals, input.replacements),
       classification: classify(input, hitTarget, critTarget),
     }))
-  }
+  }, (prior, initial) => ({ ...groupedFacts(prior, initial), classified: true }))
 }

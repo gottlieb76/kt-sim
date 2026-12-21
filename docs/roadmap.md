@@ -14,8 +14,9 @@ histories. Original eligible miss counts are retained to prevent rerolling repla
 A bounded, immutable complete-history stage API now separates rolling, selection,
 rerolling, classification, and assignment. The code-first experiment API (#23) now composes named stages,
 merges equivalent states and exposes exact intermediate distributions. Grouped
-D6 rolls, face selection, reroll and classification are available. Whole-plan
-preflight and cumulative limits remain open in #24. Calculator orchestration is independent
+D6 rolls, face selection, reroll and classification are available. Built-in stages now check known
+requirements before expansion. Four independent limits bound generated work
+and retained results (#24). Calculator orchestration is independent
 of React and the workbench handles evaluation errors. These foundations partially
 implement Compose experiments; the workbench still uses the reduced fixed pipeline,
 and the deliverable is not yet complete. See the

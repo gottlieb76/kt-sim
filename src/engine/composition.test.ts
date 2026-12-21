@@ -54,3 +54,18 @@ it('rejects unsupported state shapes instead of silently dropping properties', (
   state.self = state
   expect(() => defineExperiment(state)).toThrow(/cyclic/)
 })
+
+it('rejects keys that hide shared references in either branch order', () => {
+  const part = { value: 1 }
+  const shared = { left: part, right: part }
+  const separate = { left: { ...part }, right: { ...part } }
+  for (const pair of [[shared, separate], [separate, shared]]) {
+    const plan = defineExperiment(null).then('Merge', () => uniform(pair), JSON.stringify)
+      .then('Same object', state => certain(state.left === state.right), String)
+    expect(() => plan.evaluate()).toThrow(/Merge.*key collision/)
+  }
+  const other = { ...part }
+  const [merged] = defineExperiment(null).then('Merge', () =>
+    uniform([shared, { left: other, right: other }]), JSON.stringify).evaluate()
+  expect(merged.distribution).toHaveLength(1)
+})
