@@ -18,6 +18,9 @@ export function validate<T>(distribution: Distribution<T>): void {
   if (distribution.length === 0) throw new Error('Distribution must not be empty')
   let total = ZERO
   for (const entry of distribution) {
+    if (!(entry?.probability instanceof Fraction) || entry.probability.denominator <= 0n) {
+      throw new Error('Supply each probability as a Fraction with a positive denominator')
+    }
     if (entry.probability.numerator < 0n) throw new Error('Probability must not be negative')
     total = total.add(entry.probability)
   }

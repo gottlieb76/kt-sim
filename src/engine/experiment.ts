@@ -1,4 +1,5 @@
 import { Fraction } from './fraction.ts'
+import { advanceRevision, planned, type Facts } from './planning.ts'
 import { certain } from './probability.ts'
 import type { Distribution, Stage } from './probability.ts'
 
@@ -57,8 +58,16 @@ function validOutcome(value: unknown): value is DieOutcome {
   return value === 'miss' || value === 'hit' || value === 'crit'
 }
 
+function checkFields(value: object, allowed: readonly string[]) {
+  if (Reflect.ownKeys(value).some(field => typeof field !== 'string' || !allowed.includes(field))) {
+    throw new Error('Wrap the history snapshot in a separate record to retain upstream facts')
+  }
+}
+
 function validSelection(selection: RerollSelection): boolean {
-  return !!selection && typeof selection.stage === 'string' && !!selection.stage.trim()
+  if (!selection) return false
+  checkFields(selection, ['stage', 'policy', 'budget', 'targets', 'selectedFace', 'inputRevision', 'inputDice'])
+  return typeof selection.stage === 'string' && !!selection.stage.trim()
     && typeof selection.policy === 'string' && !!selection.policy.trim()
     && Number.isSafeInteger(selection.budget) && selection.budget >= 0 && selection.budget <= 12
     && Number.isSafeInteger(selection.inputRevision) && selection.inputRevision >= 0
@@ -69,14 +78,19 @@ function validSelection(selection: RerollSelection): boolean {
     && (selection.selectedFace === undefined || (Number.isSafeInteger(selection.selectedFace) && selection.selectedFace >= 1))
 }
 
-function requireHistory(state: DiceSnapshot): void {
+function requireHistory(state: DiceSnapshot, replacing = false): void {
   if (!state || state.retention !== 'complete-history' || !Array.isArray(state.dice) || !Array.isArray(state.selections)) {
     throw new Error('This stage requires complete-history dice state; count aggregation discarded the required information')
   }
-  if (!Number.isSafeInteger(state.revision) || state.revision < 0) throw new Error('Invalid snapshot revision')
+  checkFields(state, ['retention', 'revision', 'dice', 'selections', 'selection'])
+  if (!Number.isSafeInteger(state.revision) || state.revision < 0 || state.revision === Number.MAX_SAFE_INTEGER) {
+    throw new Error('Invalid snapshot revision; use a nonnegative revision with room for a successor')
+  }
+  if (!replacing && 'selection' in state) throw new Error('Resolve the pending selection before this stage')
   const ids = new Set<string>()
   for (const die of state.dice) {
     if (!die || typeof die.id !== 'string' || !die.id.trim() || ids.has(die.id)) throw new Error('Invalid or duplicate die identity')
+    checkFields(die, ['id', 'face', 'rolls', 'interpretations', 'currentOutcome'])
     ids.add(die.id)
     if (!Array.isArray(die.rolls) || die.rolls.length === 0 || !die.rolls.every((roll: RollFact) =>
       roll && Number.isSafeInteger(roll.face) && roll.face >= 1 && typeof roll.stage === 'string' && !!roll.stage.trim())
@@ -86,6 +100,8 @@ function requireHistory(state: DiceSnapshot): void {
       && item.rollRevision >= 0 && item.rollRevision < die.rolls.length
       && typeof item.stage === 'string' && !!item.stage.trim()
       && typeof item.reference === 'string' && !!item.reference.trim())) throw new Error('Invalid interpretation history')
+    for (const roll of die.rolls) checkFields(roll, ['face', 'stage'])
+    for (const item of die.interpretations) checkFields(item, ['outcome', 'rollRevision', 'stage', 'reference'])
     const latest = die.interpretations[die.interpretations.length - 1]
     if (die.currentOutcome !== undefined && (!validOutcome(die.currentOutcome) || !latest
       || latest.rollRevision !== die.rolls.length - 1 || latest.outcome !== die.currentOutcome)) {
@@ -100,19 +116,39 @@ function requireHistory(state: DiceSnapshot): void {
 }
 
 function text(value: string, label: string): void {
-  if (!value.trim()) throw new Error(`${label} must not be empty`)
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} must not be empty`)
 }
 
-function sidesValid(sides: number): void {
-  if (!Number.isSafeInteger(sides) || sides < 1 || sides > 100_000) throw new Error('Die sides must be from 1 to 100000')
+function sidesValid(name: string, sides: number): void {
+  if (!Number.isSafeInteger(sides) || sides < 1 || sides > 100_000) throw new Error(`${name}: Die sides must be from 1 to 100000`)
 }
 
 /** Each individual operation is bounded before allocating its alternatives. */
-function expansion(sides: number, count: number): void {
+function expansion(sides: number, count: number): number {
   let branches = 1
   for (let i = 0; i < count; i++) {
     branches *= sides
     if (branches > 100_000) throw new Error('Operation branch limit exceeded; use fewer dice or fewer reroll targets')
+  }
+  return branches
+}
+
+function historyFacts(prior: Facts | undefined, initial: unknown, replacing = false, increment = 1): Facts {
+  if (initial !== undefined) {
+    const state = initial as DiceSnapshot
+    requireHistory(state, replacing)
+    prior = {
+      kind: 'history', revision: state.revision, dieIds: state.dice.map(die => die.id), selected: 'selection' in state,
+      classified: state.dice.every(die => die.currentOutcome !== undefined),
+    }
+  }
+  if (prior && prior.kind !== 'history') throw new Error('Use complete-history dice before this stage')
+  if (replacing && prior?.selected === false) throw new Error('Select reroll targets before replacement')
+  if (!replacing && prior?.selected) throw new Error('Resolve the pending selection before this stage')
+  // Distinct built-in histories remain distinct through later operations.
+  return {
+    kind: 'history', revision: advanceRevision(prior?.revision, increment), dieIds: prior?.dieIds, selected: false, classified: prior?.classified,
+    alternatives: 1, minStates: prior?.minStates ?? 1,
   }
 }
 
@@ -122,20 +158,24 @@ export function emptyExperiment(): DiceSnapshot {
   return snapshot({ retention: 'complete-history', revision: 0, dice: [], selections: [] })
 }
 
+function newDieIds(existing: readonly string[], count: number) {
+  const used = new Set(existing)
+  let next = 1
+  return Array.from({ length: count }, () => {
+    while (used.has(`die-${next}`)) next++
+    return `die-${next++}`
+  })
+}
+
 export function rollDice(name: string, count: number, sides = 6): Stage<DiceSnapshot, DiceSnapshot> {
   text(name, 'Stage name')
-  if (!Number.isSafeInteger(count) || count < 0 || count > 12) throw new Error('Dice count must be from 0 to 12')
-  sidesValid(sides)
-  return input => {
+  if (!Number.isSafeInteger(count) || count < 0 || count > 12) throw new Error(`${name}: Dice count must be from 0 to 12`)
+  sidesValid(name, sides)
+  return planned(input => {
     requireHistory(input)
     expansion(sides, count)
     let alternatives: Distribution<DiceSnapshot> = certain(snapshot(input))
-    const usedIds = new Set(input.dice.map(die => die.id))
-    let nextId = 1
-    for (let index = 0; index < count; index++) {
-      while (usedIds.has(`die-${nextId}`)) nextId++
-      const id = `die-${nextId}`
-      usedIds.add(id)
+    for (const id of newDieIds(input.dice.map(die => die.id), count)) {
       alternatives = alternatives.flatMap(entry => Array.from({ length: sides }, (_, faceIndex) => {
         const face = faceIndex + 1
         return { probability: entry.probability.multiply(new Fraction(1, sides)), value: snapshot({
@@ -147,15 +187,23 @@ export function rollDice(name: string, count: number, sides = 6): Stage<DiceSnap
       }))
     }
     return alternatives
-  }
+  }, (prior, initial) => {
+    const facts = historyFacts(prior, initial, false, count === 0 ? 0 : 1)
+    const alternatives = expansion(sides, count)
+    return {
+      ...facts, dieIds: facts.dieIds && [...facts.dieIds, ...newDieIds(facts.dieIds, count)],
+      classified: count ? false : facts.classified, alternatives,
+      minStates: (facts.minStates ?? 1) * alternatives,
+    }
+  }, () => expansion(sides, count), name)
 }
 
 export function classifyDice(name: string, hitTarget: number, critTarget: number): Stage<DiceSnapshot, ClassifiedSnapshot> {
   text(name, 'Stage name')
   if (![hitTarget, critTarget].every(value => Number.isSafeInteger(value) && value >= 2 && value <= 6)) {
-    throw new Error('Thresholds must be from 2 to 6')
+    throw new Error(`${name}: Thresholds must be from 2 to 6`)
   }
-  return input => {
+  return planned(input => {
     requireHistory(input)
     const dice = input.dice.map(die => {
       const outcome: DieOutcome = die.face >= critTarget ? 'crit' : die.face >= hitTarget ? 'hit' : 'miss'
@@ -164,7 +212,7 @@ export function classifyDice(name: string, hitTarget: number, critTarget: number
       }] }
     })
     return certain(snapshot({ ...input, revision: input.revision + 1, dice }))
-  }
+  }, (prior, initial) => ({ ...historyFacts(prior, initial), classified: true }), undefined, name)
 }
 
 /** Deterministic choice adds no random mass; order is the policy's explicit tie break. */
@@ -172,16 +220,20 @@ export function selectReroll(
   name: string, policy: string, budget: number,
   choose: (state: DiceSnapshot) => readonly string[] | RerollChoice, selectedFace?: number,
 ): Stage<DiceSnapshot, SelectedSnapshot> {
-  text(name, 'Stage name'); text(policy, 'Policy reference')
-  if (!Number.isSafeInteger(budget) || budget < 0 || budget > 12) throw new Error('Reroll budget must be from 0 to 12')
-  if (selectedFace !== undefined && (!Number.isSafeInteger(selectedFace) || selectedFace < 1)) throw new Error('Selected face must be a positive integer')
-  return input => {
+  text(name, 'Stage name'); text(policy, `${name}: Policy reference`)
+  if (typeof choose !== 'function') throw new Error(`${name}: Provide a selection function`)
+  if (!Number.isSafeInteger(budget) || budget < 0 || budget > 12) throw new Error(`${name}: Reroll budget must be from 0 to 12`)
+  if (selectedFace !== undefined && (!Number.isSafeInteger(selectedFace) || selectedFace < 1)) throw new Error(`${name}: Selected face must be a positive integer`)
+  return planned(input => {
     requireHistory(input)
     const state = snapshot(input)
     const choice = choose(state)
     const recorded = 'targets' in choice ? choice : { targets: choice, selectedFace }
     const targets = [...recorded.targets]
-    const face = recorded.selectedFace
+    if (selectedFace !== undefined && recorded.selectedFace !== undefined && recorded.selectedFace !== selectedFace) {
+      throw new Error(`Selection must use configured face ${selectedFace}`)
+    }
+    const face = recorded.selectedFace ?? selectedFace
     if (face !== undefined && (!Number.isSafeInteger(face) || face < 1)) throw new Error('Selected face must be a positive integer')
     if (targets.length > budget || new Set(targets).size !== targets.length) throw new Error('Selection exceeds its budget or contains duplicate targets')
     for (const id of targets) {
@@ -194,13 +246,13 @@ export function selectReroll(
       inputRevision: state.revision, inputDice: fingerprint(state) }
     return certain(snapshot({ ...state, revision: state.revision + 1,
       selections: [...state.selections, selection], selection }))
-  }
+  }, (prior, initial) => ({ ...historyFacts(prior, initial), selected: true }), undefined, name)
 }
 
 export function rerollSelected(name: string, sides = 6): Stage<SelectedSnapshot, DiceSnapshot> {
-  text(name, 'Stage name'); sidesValid(sides)
-  return input => {
-    requireHistory(input)
+  text(name, 'Stage name'); sidesValid(name, sides)
+  function estimate(input: SelectedSnapshot): number {
+    requireHistory(input, true)
     const selection = input.selection
     if (!selection || input.revision !== selection.inputRevision + 1 || fingerprint(input) !== selection.inputDice) {
       throw new Error('Reroll selection is missing or stale; select targets again')
@@ -213,7 +265,11 @@ export function rerollSelected(name: string, sides = 6): Stage<SelectedSnapshot,
       if (!die || die.rolls.length !== 1) throw new Error(`Reroll target ${id} is missing or already rerolled`)
       if (selection.selectedFace !== undefined && die.face !== selection.selectedFace) throw new Error('Recorded selected face is no longer applicable')
     }
-    expansion(sides, selection.targets.length)
+    return expansion(sides, selection.targets.length)
+  }
+  return planned(input => {
+    estimate(input)
+    const selection = input.selection
     // Drop the active selection, retaining its history for inspection.
     const base: DiceSnapshot = snapshot({ retention: input.retention, revision: input.revision + 1,
       dice: input.dice, selections: input.selections })
@@ -229,15 +285,28 @@ export function rerollSelected(name: string, sides = 6): Stage<SelectedSnapshot,
       }))
     }
     return alternatives
-  }
+  }, (prior, initial) => {
+    const facts = historyFacts(prior, initial, true)
+    const selected = initial as SelectedSnapshot | undefined
+    // A replacement invalidates the current interpretation. A no-op keeps it.
+    if (!selected) {
+      return { ...facts, classified: facts.classified === false ? false : undefined, alternatives: undefined }
+    }
+    const alternatives = estimate(selected)
+    return {
+      ...facts, classified: selected.selection.targets.length > 0 ? false : facts.classified,
+      alternatives, minStates: alternatives,
+    }
+  }, estimate, name)
 }
 
 export function assignOutcome(
   name: string, reference: string, targetId: string, outcome: DieOutcome,
 ): Stage<ClassifiedSnapshot, ClassifiedSnapshot> {
-  text(name, 'Stage name'); text(reference, 'Rule or policy reference')
-  if (!['miss', 'hit', 'crit'].includes(outcome)) throw new Error('Unknown assigned outcome')
-  return input => {
+  text(name, 'Stage name'); text(reference, `${name}: Rule or policy reference`)
+  text(targetId, `${name}: Target die ID`)
+  if (!['miss', 'hit', 'crit'].includes(outcome)) throw new Error(`${name}: Unknown assigned outcome`)
+  return planned(input => {
     requireHistory(input)
     if (!input.dice.some(die => die.id === targetId)) throw new Error(`Unknown die: ${targetId}`)
     for (const die of input.dice) {
@@ -252,5 +321,12 @@ export function assignOutcome(
       }],
     })
     return certain(snapshot({ ...input, revision: input.revision + 1, dice }))
-  }
+  }, (prior, initial) => {
+    const facts = historyFacts(prior, initial)
+    if (facts.classified === false) throw new Error('Classify dice before assigning outcomes')
+    if (facts.dieIds && !facts.dieIds.includes(targetId)) {
+      throw new Error(`Unknown die: ${targetId}. Select an ID from the rolled pool.`)
+    }
+    return { ...facts, classified: true }
+  }, undefined, name)
 }
