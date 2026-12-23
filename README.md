@@ -29,9 +29,11 @@ Open the local URL printed by Vite.
 ### Terminal demo
 
 After `npm ci`, run `npm run demo` with Node.js 24. No dev server is needed.
-The [three examples](src/demo.ts) group seven D6s into 792 states, compare
+The [original examples](src/demo.ts) group seven D6s into 792 states, compare
 four-dice success probabilities before and after rerolling one 2, and track
-which fours remain eligible when replacements also show four.
+which fours remain eligible when replacements also show four. The
+[experiment examples](src/experiment-examples.ts) add a deterministic stage
+and show how reordering compatible operations changes the result.
 
 ### Accessing the development VM from your host machine
 
