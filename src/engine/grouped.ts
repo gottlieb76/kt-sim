@@ -66,6 +66,9 @@ function checkFields(value: object, allowed: readonly string[]) {
 }
 
 function poolSize(state: GroupedPool, resolving = false): number {
+  if (!state || typeof state !== 'object' || !Array.isArray(state.originals) || !Array.isArray(state.replacements)) {
+    throw new Error('This stage requires face histograms. Retain the grouped pool or move this stage before projecting to counts.')
+  }
   checkFields(state, ['revision', 'originals', 'replacements', 'selection', 'classification'])
   if (state.selection !== undefined && !resolving) throw new Error('Resolve the pending selection first')
   bounded(state.revision, 0, Number.MAX_SAFE_INTEGER - 1, 'Pool revision')

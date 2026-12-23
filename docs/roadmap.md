@@ -16,7 +16,8 @@ rerolling, classification, and assignment. The code-first experiment API (#23) n
 merges equivalent states and exposes exact intermediate distributions. Grouped
 D6 rolls, face selection, reroll and classification are available. Built-in stages now check known
 requirements before expansion. Four independent limits bound generated work
-and retained results (#24). Calculator orchestration is independent
+and retained results (#24). Runnable extension and ordering examples now have
+independent stage-by-stage probability checks (#25). Calculator orchestration is independent
 of React and the workbench handles evaluation errors. These foundations partially
 implement Compose experiments; the workbench still uses the reduced fixed pipeline,
 and the deliverable is not yet complete. See the

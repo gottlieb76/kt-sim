@@ -90,6 +90,22 @@ eligible originals of that face. Resolve the choice before other operations.
 Even a same-face replacement loses eligibility. Reclassify after a replacement.
 Prior distributions remain available, but grouped states do not retain joint paths.
 
+### Runnable extension and ordering examples
+
+Run `npm run demo` on Node.js 24. The [examples](../src/experiment-examples.ts)
+use the public engine exports. One adds a deterministic success-count stage
+after classification. That stage explicitly projects away faces. Use
+`summarize` for inspection when later stages still need face information.
+
+The ordering example starts with one classified D6. Assigning a miss and then
+reclassifying at 3+ succeeds on four of six faces. Reversing those two operations
+leaves every face assigned to a miss.
+
+The [verification tests](../src/experiment-examples.test.ts) enumerate ordered
+dice and replacement rolls, tally outcomes after each stage, and compare
+integer counts with exact fractions by cross multiplication. The enumeration
+uses neither the engine's histogram generator nor its aggregation keys.
+
 ### Validation and evaluation limits
 
 Call `plan.evaluate()` for the defaults, or pass positive safe integer overrides,
@@ -242,3 +258,22 @@ a general composed-experiment workbench, dependent pools, opposing resolution,
 and deep explanation UI remain future work. A future dependent-pool stage must
 read each branch's upstream state rather than its expectation. Resolution must
 retain the joint state its policy needs; reducing counts cannot recover die histories.
+
+## Composing future operations
+
+| Operation | Responsibility |
+| --- | --- |
+| Roll | Generate weighted alternatives for the current pool. |
+| Select | Record eligible targets and the policy's choice on the current state. |
+| Reroll | Validate and consume the recorded choice, then generate replacements. |
+| Classify | Interpret current faces using explicit thresholds. |
+| Transform or assign | Change or project state deterministically. Declare any facts the output drops. |
+| Resolve | A future stage will consume joint opposing states and apply an explicit decision policy. |
+| Query | Summarize an existing exact distribution without changing execution state. |
+
+For a dependent roll (#18), retain the count on each upstream branch and use it
+as that branch's pool size. A count of zero contributes one empty outcome with
+conditional weight one. For opposing resolution (#8), carry both inputs in the
+same state when they share upstream randomness. Apply an explicit policy to
+that joint state. A product of marginal distributions is valid for independent
+pools. These are extension contracts for future work.

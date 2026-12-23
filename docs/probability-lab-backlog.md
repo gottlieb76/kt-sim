@@ -90,6 +90,7 @@ Keep identities and histories where the experiment promises them.
 - [ ] Compare small grouped cases at every stage with independent ordered enumeration or known results. Check reduced bigint fractions, nonnegative normalized conditional and combined distributions, dice counts and required merges and distinctions. Complete the verification tasks below.
 
 ### Tasks within #4
+See the [delivery evidence](experiment-acceptance.md) for the #26 handoff and independent review status.
 
 These tasks contribute to one release. Start with the contract review and
 coordinate composition and validation before editing shared engine files.
