@@ -50,3 +50,4 @@ summary { cursor: pointer; color: #8cdec9; padding: .5rem 0; font-size: .85rem; 
 footer { margin-top: 2rem; }
 @media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } .controls { max-width: none; } }
 @media (max-width: 500px) { main { padding: 1.5rem .8rem; } .panel { padding: 1rem; } .metrics { grid-template-columns: 1fr; } .bar-row { grid-template-columns: 75px 1fr 60px; gap: .5rem; } .bar-row small { grid-column: 2 / 4; } }
+.stage-pages { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }

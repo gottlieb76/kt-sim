@@ -7,8 +7,8 @@ milestones because the connected tooling cannot create native milestones.
 
 ## Current state
 
-The app has an exact D6 calculator with a fixed roll/classify/reroll sequence
-and stage inspection. The low-level tree supports typed state transitions and
+The app has an exact D6 calculator with named roll, selection, replacement and
+classification inspection. The low-level tree supports typed state transitions and
 retained paths; the pool calculator aggregates counts and discards individual
 histories. Original eligible miss counts are retained to prevent rerolling replacements.
 A bounded, immutable complete-history stage API now separates rolling, selection,
@@ -18,9 +18,8 @@ D6 rolls, face selection, reroll and classification are available. Built-in stag
 requirements before expansion. Four independent limits bound generated work
 and retained results (#24). Runnable extension and ordering examples now have
 independent stage-by-stage probability checks (#25). Calculator orchestration is independent
-of React and the workbench handles evaluation errors. These foundations partially
-implement Compose experiments; the workbench still uses the reduced fixed pipeline,
-and the deliverable is not yet complete. See the
+of React and the workbench handles evaluation errors. The workbench runs the
+composed calculator in a worker. See the
 [engine documentation](probability-engine.md) for implemented behavior.
 
 ## Milestone 1 — Probability Lab: the base engine
@@ -33,7 +32,7 @@ D6; keep the engine extensible to other dice. No named game-rule linkage.
 
 | Deliverable | Capability | Ideas | Status |
 | --- | --- | --- | --- |
-| Compose experiments | Define named stages, inputs, and retained state in code; inspect each stage | [#4](https://github.com/gottlieb76/kt-sim/issues/4), [#5](https://github.com/gottlieb76/kt-sim/issues/5) | Next |
+| Compose experiments | Define named stages, inputs, and retained state in code; inspect each stage | [#4](https://github.com/gottlieb76/kt-sim/issues/4), [#5](https://github.com/gottlieb76/kt-sim/issues/5) | Delivered |
 | Chain dependent pools | Use earlier counts to determine later dice: hits → wounds → saves, including zero dice | [#18](https://github.com/gottlieb76/kt-sim/issues/18) | Planned |
 | Resolve interacting pools | Combine opposing pools with explicit cancellation, matching, and decision policies | [#8](https://github.com/gottlieb76/kt-sim/issues/8) | Planned |
 | Ask and explain | Query outcomes, inspect summaries, and explore bounded contributing paths | [#1](https://github.com/gottlieb76/kt-sim/issues/1), [#3](https://github.com/gottlieb76/kt-sim/issues/3), [#6](https://github.com/gottlieb76/kt-sim/issues/6) | Planned |
@@ -45,7 +44,7 @@ must expose the actual change, classification, and bounds. Independent pools
 differ from pools sharing upstream random state: retain dependencies rather
 than multiplying their marginal distributions.
 
-### Next deliverable — Compose experiments
+### Delivered — Compose experiments
 
 Follow [ADR 0005](adr/0005-explicit-state-aggregation.md) and the
 [story and task criteria](probability-lab-backlog.md).

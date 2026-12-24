@@ -104,7 +104,7 @@ coordinate composition and validation before editing shared engine files.
 | [#26](https://github.com/gottlieb76/kt-sim/issues/26) | Engineer updates engine documentation and roadmap progress and records typecheck, lint, test and build results. |
 | [#27](https://github.com/gottlieb76/kt-sim/issues/27) | Independent tester challenges assumptions, exercises acceptance scenarios on the delivered revision and verifies fixes. Address material findings and explicitly record any remaining security risks for a maintainer decision before acceptance. |
 
-## Next / Compose experiments — Compose code-first experiments and inspect stages
+## M1 / Compose experiments — Compose code-first experiments and inspect stages
 
 GitHub: [#5](https://github.com/gottlieb76/kt-sim/issues/5)
 
@@ -115,18 +115,78 @@ the current settings and exact results. A bounded example may coexist with
 the fixed calculator during migration. Completion requires calculator parity
 and workbench integration.
 
+### First slice — Establish the exact calculator baseline
+
+The [parity tests](../src/application/calculator-parity.test.ts) exercise the
+application API against independent ordered two-die enumeration for all 25
+threshold pairs and three reroll policies. They compare the initial roll and
+each reroll stage by exact outcome distributions and summaries, and check
+stage selection and invalid inputs. The
+[composed recipe](../src/application/composed-calculator.ts) uses grouped rolls,
+projects them to classification and original eligibility counts, then
+selects, replaces and classifies at each reroll slot. The retained tests
+compare exact reduced checkpoint states with independent enumeration for
+two dice and budgets of zero, one and two.
+
+The retired two-path migration check evaluated both implementations for all 6,750 supported
+configurations (1–12 dice, all thresholds and policies, budgets from zero
+through pool size). It compared 34,050 named checkpoints by exact probability
+per reduced state, including eligibility and unused reroll slots, independently
+of distribution entry order.
+
+The exhaustive check passed on Node 24.22.2 with no checkpoint discrepancies.
+The workbench uses the composed recipe.
+
+Run `npm run dev` and use **Inspect stage** to browse the named stages. The
+inspector pages through the exact states and shows success summaries at
+classified checkpoints. Each setting change replaces the calculation worker.
+The worker transfers fractions as exact strings and stage changes reuse the
+completed results.
+
+A local headless Firefox check at 12 D6 and maximum reroll budget exercised
+rapid policy and threshold edits. The final result appeared in 428 ms from
+the start of the edit burst, with a 33 ms largest animation-frame gap. Selecting
+the raw roll stage took 2 ms and the narrow layout had no horizontal page overflow.
+These are measurements from one run, not cross-device performance guarantees.
+Independent pre-retirement acceptance under #34 passed on Node 24.22.2 at
+HEAD `6eb4ddffa024ec09b6b49be1cecf513e7b273978` with the uncommitted #5
+worktree changes. The exhaustive command above passed all 6,750 configurations
+and 34,050 named checkpoints in 298 seconds with both paths present. Independent
+small-case checks covered exact probability mass, counts and eligibility.
+
+The tester reproduced horizontal overflow in Firefox at a 320 px viewport and
+verified the layout fix at 320 px and 1,150 px. Firefox also verified keyboard
+selection, exact worker results, reset, clamping, and rapid edits at 12 D6 with
+a maximum reroll budget. The tester verified actionable invalid-budget and
+invalid-policy messages after the diagnostic fix. These fixes affected layout
+and error messages only. Typecheck, lint, all 325 regular tests, build and the
+demo passed after the fixes.
+
+After pre-retirement acceptance, the fixed calculator and the two-path
+comparison were removed. The regular suite retains independent enumeration,
+closed-form probability and invariant checks, and worker-backed workbench
+regressions.
+
+Final independent acceptance passed after retirement on the same HEAD with
+the updated worktree. Typecheck, lint, all 322 regular tests, build and the demo
+passed. The tester independently verified exact final distributions for
+1–12 D6 under all three policies at 4+/6+ and maximum budget, and exact
+mass and count invariants at every checkpoint. Firefox verified keyboard
+inspection, worker error recovery and exact transfer, selection clamping,
+reset, pagination, and 12-D6 rapid edits. No findings remain.
+
 ### Acceptance criteria for #5
 
-- [ ] Express the calculator through #4's code-defined stages. Preserve configuration behavior and exact distributions at corresponding stages across 1–12 D6s, including threshold extremes, reroll policies and zero and maximum budgets.
-- [ ] Let users select named stages and inspect exact distributions. Explain supported limits and retained information. Never imply grouped counts can reconstruct individual paths.
-- [ ] Show actionable configuration and limit errors without stale or partial results. A valid correction restores the results.
-- [ ] Verify stage selection, accessible labels, keyboard use and responsive layout. Check calculator parity against the existing pipeline and independent small cases. Run typecheck, lint, tests and build.
-- [ ] Retire the specialized pipeline only after workbench integration and exact parity are verified. Update documentation and roadmap status.
+- [x] Express the calculator through #4's code-defined stages. Preserve configuration behavior and exact distributions at corresponding stages across 1–12 D6s, including threshold extremes, reroll policies and zero and maximum budgets.
+- [x] Let users select named stages and inspect exact distributions. Explain supported limits and retained information. Never imply grouped counts can reconstruct individual paths.
+- [x] Show actionable configuration and limit errors without stale or partial results. A valid correction restores the results.
+- [x] Verify stage selection, accessible labels, keyboard use and responsive layout. Check calculator parity against the existing pipeline and independent small cases. Run typecheck, lint, tests and build.
+- [x] Retire the specialized pipeline only after workbench integration and exact parity are verified. Update documentation and roadmap status.
 
 Automatic inference of equivalent states, visual chain editing, browser-provided
 scripts, import/export, save/share and named game rules remain outside these
 stories. Dependent pools (#18), opposing resolution (#8), deep explanations
-(#3) and worker execution (#11) remain separate work.
+(#3) and the broader worker work in #11 remain separate deliverables.
 
 ## M1 / Ask and explain — Expand statistical summaries
 

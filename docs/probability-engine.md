@@ -126,7 +126,7 @@ ceilings. The cumulative defaults allow one full 100,000-state result plus
 carry zero mass. As a sizing check, rolling 12 D6, selecting up to one 2,
 rerolling and classifying retained 6,188, 6,188, 28,028 and 28,028 entries
 respectively (68,432 total). These are count limits, not guarantees of browser
-responsiveness. The workbench still uses the fixed calculator.
+responsiveness.
 
 Before expansion, built-in stages check known facts such as pool size, retained
 history, pending choices, assignment targets, revision capacity and fixed roll sizes. Two consecutive
@@ -171,10 +171,12 @@ supported.
 
 ## Dice pool calculator
 
-`calculatePool` in `src/engine/pool.ts` provides exact distributions for 1–12 D6s.
-It uses the tree stages above and merges equivalent count states between rolls.
-Returned stage distributions retain counts rather than individual dice histories;
-use `ProbabilityTree` directly when individual path inspection is needed.
+`defineCalculator` in `src/application/composed-calculator.ts` defines the
+workbench stages for 1–12 D6s using `defineExperiment`. The initial roll
+produces face histograms. The initial classification projects them to outcome
+and original eligibility counts. Each reroll slot has named selection,
+replacement and classification stages, including unused slots. Evaluation
+merges equivalent states using explicit keys and retains exact weights.
 
 The page configures dice count, hit and crit thresholds (2+ through 6+), a shared
 reroll budget, and an eligibility policy. Crits take priority over ordinary hits.
@@ -187,7 +189,9 @@ rerolls are skipped. These policies are explicit choices, not an optimal combat 
 `poolSummary` calculates expected successes/crits and probabilities of any crit
 or all dice succeeding. `Fraction.toPercentage(2)` formats rounded percentage
 strings using bigint arithmetic; the exact internal distribution is unchanged.
-The page compares stages and displays success counts and joint hit/crit outcomes.
+Run `npm run dev` and use **Inspect stage** to browse the exact stage states.
+The workbench displays success counts and joint hit/crit outcomes at classified
+checkpoints. A worker evaluates the ordered stages once per configuration.
 
 ## Complete-history composition foundation
 
@@ -245,17 +249,17 @@ Reduce dice/targets or use the reduced calculator when its information is suffic
 no mode silently approximates or truncates results. Full-history stages reject
 count-only states rather than inventing lost facts.
 
-The legacy count state now retains `eligibleMisses` separately from total eligible
+The calculator count state retains `eligibleMisses` separately from total eligible
 dice. This prevents replacement misses from being selected again while original
 hits remain eligible under the non-crits policy. For two dice at 3+/6 with two
 non-crits rerolls, the corrected all-success probability is `169/324`.
 
-`src/application/pool-analysis.ts` coordinates the fixed calculator and prepares
-exact summaries and grouped results independently of React. The workbench consumes
-its ready/error result and hides results on failure; correcting settings or resetting
-recovers evaluation. The fixed calculator remains the workbench's efficient path;
-a general composed-experiment workbench, dependent pools, opposing resolution,
-and deep explanation UI remain future work. A future dependent-pool stage must
+The evaluation worker reports either the complete set of stage distributions
+or an actionable error. The workbench hides results while a new calculation
+runs or after a failure. Correcting settings or resetting recovers evaluation.
+`src/application/pool-analysis.ts` prepares exact derived views independently
+of React. Dependent pools, opposing resolution and deep explanations remain
+future work. A future dependent-pool stage must
 read each branch's upstream state rather than its expectation. Resolution must
 retain the joint state its policy needs; reducing counts cannot recover die histories.
 

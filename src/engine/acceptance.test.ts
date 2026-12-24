@@ -2,10 +2,11 @@ import { certain, ProbabilityTree } from './probability'
 import { classifyDice, emptyExperiment, rerollSelected, rollDice, selectReroll } from './experiment'
 import { expect, it } from 'vitest'
 import { Fraction } from './fraction'
-import { calculatePool, poolSummary } from './pool'
+import { poolSummary } from './pool'
+import { calculateComposedPool } from '../application/composed-calculator'
 
 it('Given three dice and a full non-crits budget, When every original non-crit is rerolled, Then independent per-die probabilities multiply', () => {
-  const stages = calculatePool({ dice: 3, hitTarget: 4, critTarget: 6, rerolls: 3, policy: 'non-crits' })
+  const stages = calculateComposedPool({ dice: 3, hitTarget: 4, critTarget: 6, rerolls: 3, policy: 'non-crits' })
   // Untouched crit: 1/6. A rerolled original non-crit: (5/6)(3/6).
   // Each original die therefore succeeds with probability 7/12.
   expect(poolSummary(stages[3].distribution).allSuccesses.toString()).toBe('343/1728')
@@ -31,7 +32,7 @@ it('Given three original dice and two shared rerolls, When replacement outcomes 
           counts.set(key, (counts.get(key) ?? 0) + 1)
         }
       }
-      const final = calculatePool({ dice: 3, hitTarget, critTarget, rerolls: 2, policy })[2]
+      const final = calculateComposedPool({ dice: 3, hitTarget, critTarget, rerolls: 2, policy })[2]
       const actual = new Map<string, Fraction>()
       for (const branch of final.distribution) {
         const key = `${branch.value.hits},${branch.value.crits}`

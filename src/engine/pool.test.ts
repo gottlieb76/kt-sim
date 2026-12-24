@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Fraction } from './fraction'
-import { calculatePool, poolSummary } from './pool'
+import { poolSummary } from './pool'
+import { calculateComposedPool } from '../application/composed-calculator'
 import type { PoolConfig } from './pool'
 
 const config: PoolConfig = { dice: 4, hitTarget: 3, critTarget: 6, rerolls: 1, policy: 'misses' }
@@ -19,7 +20,7 @@ describe('percentage display', () => {
 
 describe('dice pool calculator', () => {
   it('calculates the four dice, 3+, crit 6, one shared reroll example', () => {
-    const stages = calculatePool(config)
+    const stages = calculateComposedPool(config)
     const initial = poolSummary(stages[0].distribution)
     const final = poolSummary(stages[1].distribution)
     expect(initial.successes.toString()).toBe('8/3')
@@ -44,7 +45,7 @@ describe('dice pool calculator', () => {
         const key = `${hits},${crits}`
         counts.set(key, (counts.get(key) ?? 0) + 1)
       }
-      const stages = calculatePool({ ...config, dice: 2, policy })
+      const stages = calculateComposedPool({ ...config, dice: 2, policy })
       const actual = new Map<string, Fraction>()
       for (const { value, probability } of stages[1].distribution) {
         const key = `${value.hits},${value.crits}`
@@ -56,16 +57,16 @@ describe('dice pool calculator', () => {
   })
 
   it('never rerolls replacement dice, skips unavailable rerolls, and prioritizes crits', () => {
-    const stages = calculatePool({ ...config, dice: 2, rerolls: 2, hitTarget: 6, critTarget: 2 })
+    const stages = calculateComposedPool({ ...config, dice: 2, rerolls: 2, hitTarget: 6, critTarget: 2 })
     expect(poolSummary(stages[2].distribution).successes.toString()).toBe('35/18')
     expect(poolSummary(stages[2].distribution).crits.toString()).toBe('35/18')
-    const single = calculatePool({ ...config, dice: 1, hitTarget: 4, policy: 'twos' })
+    const single = calculateComposedPool({ ...config, dice: 1, hitTarget: 4, policy: 'twos' })
     expect(poolSummary(single[1].distribution).successes.toString()).toBe('7/12')
   })
 
   it('conserves mass and dice counts at every stage for the largest supported pool', () => {
     for (const policy of ['misses', 'twos', 'non-crits'] as const) {
-      for (const stage of calculatePool({ ...config, dice: 12, rerolls: 12, policy })) {
+      for (const stage of calculateComposedPool({ ...config, dice: 12, rerolls: 12, policy })) {
         const total = stage.distribution.reduce((sum, branch) => sum.add(branch.probability), new Fraction(0))
         expect(total.toString()).toBe('1')
         for (const { value } of stage.distribution) {
@@ -80,14 +81,14 @@ describe('dice pool calculator', () => {
   })
 
   it('validates configuration', () => {
-    expect(() => calculatePool({ ...config, dice: 13 })).toThrow()
-    expect(() => calculatePool({ ...config, rerolls: 5 })).toThrow()
-    expect(() => calculatePool({ ...config, critTarget: 7 })).toThrow()
+    expect(() => calculateComposedPool({ ...config, dice: 13 })).toThrow()
+    expect(() => calculateComposedPool({ ...config, rerolls: 5 })).toThrow()
+    expect(() => calculateComposedPool({ ...config, critTarget: 7 })).toThrow()
   })
 })
 
 it('Given two non-critical dice can be rerolled, When both budget slots are used, Then replacements stay ineligible', () => {
-  const stages = calculatePool({ ...config, dice: 2, rerolls: 2, policy: 'non-crits' })
+  const stages = calculateComposedPool({ ...config, dice: 2, rerolls: 2, policy: 'non-crits' })
   // Each original die succeeds either as an untouched 6, or after a reroll of 1–5.
   expect(poolSummary(stages[2].distribution).allSuccesses.toString()).toBe('169/324')
 })
@@ -115,7 +116,7 @@ it('matches independent original-die enumeration across budgets, policies, and t
           counts.set(key, (counts.get(key) ?? 0) + 1)
         }
       }
-      const stages = calculatePool({ dice: 2, hitTarget, critTarget, policy, rerolls })
+      const stages = calculateComposedPool({ dice: 2, hitTarget, critTarget, policy, rerolls })
       const actual = new Map<string, Fraction>()
       for (const { value, probability } of stages[rerolls].distribution) {
         const key = `${value.hits},${value.crits}`
