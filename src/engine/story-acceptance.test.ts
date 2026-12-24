@@ -2,7 +2,8 @@ import { expect, it } from 'vitest'
 import {
   certain, classifyPool, defineExperiment, emptyPool, poolKey, rerollGroup, selectGroup, summarize, uniform,
 } from './index'
-import { calculatePool, poolSummary } from './pool'
+import { poolSummary } from './pool'
+import { calculateComposedPool } from '../application/composed-calculator'
 
 it('Given two fours, When each is replaced separately, Then only the original can be selected on the second pass', () => {
   const plan = defineExperiment({ ...emptyPool(), originals: [0, 0, 0, 2, 0, 0] })
@@ -58,7 +59,7 @@ it('Given one shared choice, When equal visible outcomes are inspected, Then lat
 it('Given all supported pool sizes, When every original miss can be rerolled, Then all-success probabilities follow independent dice', () => {
   // At 4+, a die fails twice with probability 1/4. Full budget removes competition.
   for (let dice = 1; dice <= 12; dice++) {
-    const stages = calculatePool({ dice, hitTarget: 4, critTarget: 6, rerolls: dice, policy: 'misses' })
+    const stages = calculateComposedPool({ dice, hitTarget: 4, critTarget: 6, rerolls: dice, policy: 'misses' })
     expect(stages).toHaveLength(dice + 1)
     const { allSuccesses } = poolSummary(stages[dice].distribution)
     expect(allSuccesses.numerator).toBe(3n ** BigInt(dice))
