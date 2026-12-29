@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Fraction } from './engine'
 import type { PoolConfig } from './engine/pool'
 import { inspectCheckpoints } from './application/pool-analysis'
@@ -20,11 +20,7 @@ function describe(value: Value): string {
   return `${value.misses} misses, ${value.hits} hits, ${value.crits} crits · ${value.eligible} eligible originals (${value.eligibleMisses} misses)`
 }
 
-export function ComposedResults({ config, stageIndex, onSelect }: {
-  config: PoolConfig
-  stageIndex: number | null
-  onSelect: (index: number) => void
-}) {
+export function ComposedResults({ config }: { config: PoolConfig }) {
   const [completed, setCompleted] = useState<{ config: PoolConfig; result: WorkbenchResult }>()
   useEffect(() => {
     let worker: Worker | undefined
@@ -56,40 +52,73 @@ export function ComposedResults({ config, stageIndex, onSelect }: {
   if (result.status === 'error') return <section className="panel" role="alert">
     <h2>Unable to calculate</h2><p>{result.message}</p>
   </section>
-  return <StageInspector stages={result.stages} config={config} stageIndex={stageIndex} onSelect={onSelect} />
+  return <StageInspector stages={result.stages} dice={config.dice} />
 }
 
-function StageInspector({ stages, config, stageIndex, onSelect }: {
-  stages: Ready['stages']
-  config: PoolConfig
-  stageIndex: number | null
-  onSelect: (index: number) => void
-}) {
-  const index = Math.min(stageIndex ?? stages.length - 1, stages.length - 1)
-  const selected = stages[index]
+type WorkbenchStage = Ready['stages'][number]
+
+function readFraction(exact: string) {
+  const [numerator, denominator = '1'] = exact.split('/')
+  return new Fraction(BigInt(numerator), BigInt(denominator))
+}
+
+function summarizeStage(stage: WorkbenchStage, dice: number) {
+  const first = stage.distribution[0].value
+  if ('originals' in first) return `${dice} D6 · ${stage.distribution.length.toLocaleString()} face histograms`
+
+  let total = new Fraction(0)
+  for (const { value, exact } of stage.distribution) {
+    if ('eligible' in value) {
+      total = total.add(readFraction(exact).multiply(new Fraction(value.hits + value.crits)))
+    } else if ('counts' in value && value.target !== null) {
+      total = total.add(readFraction(exact))
+    }
+  }
+  if ('eligible' in first) return `${total.toNumber().toFixed(3)} expected successes`
+  return `${total.toPercentage()} chance to ${'face' in first ? 'roll a replacement' : 'select an eligible target'}`
+}
+
+function StageInspector({ stages, dice }: { stages: Ready['stages']; dice: number }) {
   const analysis = useMemo(() => {
-    const checkpoints = [stages[1], selected].flatMap(stage => {
-      const distribution = stage.distribution.flatMap(({ value, exact }) => {
-        if (!('eligible' in value)) return []
-        const [numerator, denominator = '1'] = exact.split('/')
-        return [{ value, probability: new Fraction(BigInt(numerator), BigInt(denominator)) }]
-      })
-      return distribution.length ? [{ name: stage.name, distribution }] : []
-    })
-    return checkpoints.length === 2 ? inspectCheckpoints(checkpoints, null) : null
-  }, [stages, selected])
+    const checkpoints = [stages[1], stages[stages.length - 1]].map(stage => ({
+      name: stage.name,
+      distribution: stage.distribution.flatMap(({ value, exact }) =>
+        'eligible' in value ? [{ value, probability: readFraction(exact) }] : []),
+    }))
+    return inspectCheckpoints(checkpoints, null)
+  }, [stages])
 
   return <div className="results">
     <section className="panel">
-      <h2>Chain analysis</h2>
-      <label>Inspect stage<select value={index} onChange={event => onSelect(Number(event.target.value))}>
-        {stages.map(({ name }, position) => <option key={name} value={position}>{name}</option>)}
-      </select></label>
-      <p className="muted">Supports 1–12 D6 and up to one reroll per original die. Grouped results retain counts without individual die histories.</p>
+      <h2>Final results</h2>
+      <p className="muted">{analysis.selected.name}</p>
+      <PoolResults analysis={analysis} dice={dice} />
     </section>
-    <StageDistribution key={index} stage={selected} />
-    {analysis && <PoolResults analysis={analysis} dice={config.dice} />}
+    <section className="panel">
+      <h2>Chain analysis</h2>
+      <p className="muted">Supports 1–12 D6 and up to one reroll per original die. Grouped results retain counts without individual die histories.</p>
+      <ol className="stage-list">
+        {stages.map(stage => <StageDetails key={stage.name} stage={stage} dice={dice} />)}
+      </ol>
+    </section>
   </div>
+}
+
+function StageDetails({ stage, dice }: { stage: WorkbenchStage; dice: number }) {
+  const [expanded, setExpanded] = useState(false)
+  const detailId = useId()
+  const summary = useMemo(() => summarizeStage(stage, dice), [stage, dice])
+  return <li>
+    <div className="stage-overview">
+      <button aria-expanded={expanded} aria-controls={detailId} onClick={() => setExpanded(!expanded)}>
+        {stage.name}
+      </button>
+      <span>{summary}</span>
+    </div>
+    <div id={detailId} hidden={!expanded}>
+      {expanded && <StageDistribution stage={stage} />}
+    </div>
+  </li>
 }
 
 function StageDistribution({ stage }: { stage: Ready['stages'][number] }) {
@@ -98,7 +127,6 @@ function StageDistribution({ stage }: { stage: Ready['stages'][number] }) {
   const pages = Math.ceil(stage.distribution.length / pageSize)
   const value = stage.distribution[0].value
   return <section className="panel">
-    <h2>{stage.name}</h2>
     <p className="muted">{'originals' in value ? 'Face counts for interchangeable dice.'
       : 'counts' in value ? 'Counts before replacement is classified, with the selected target and any rolled face.'
         : 'Classified counts and eligibility of original dice.'}</p>

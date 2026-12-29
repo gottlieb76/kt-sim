@@ -189,9 +189,10 @@ rerolls are skipped. These policies are explicit choices, not an optimal combat 
 `poolSummary` calculates expected successes/crits and probabilities of any crit
 or all dice succeeding. `Fraction.toPercentage(2)` formats rounded percentage
 strings using bigint arithmetic; the exact internal distribution is unchanged.
-Run `npm run dev` and use **Inspect stage** to browse the exact stage states.
-The workbench displays success counts and joint hit/crit outcomes at classified
-checkpoints. A worker evaluates the ordered stages once per configuration.
+Run `npm run dev` to see the final results and compact summaries for every
+named stage in execution order. Expand any stage in place to page through its
+exact states. A worker evaluates the ordered stages once per configuration.
+Expanding a stage reuses the completed evaluation.
 
 ## Complete-history composition foundation
 

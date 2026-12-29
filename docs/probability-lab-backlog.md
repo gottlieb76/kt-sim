@@ -137,11 +137,10 @@ of distribution entry order.
 The exhaustive check passed on Node 24.22.2 with no checkpoint discrepancies.
 The workbench uses the composed recipe.
 
-Run `npm run dev` and use **Inspect stage** to browse the named stages. The
-inspector pages through the exact states and shows success summaries at
-classified checkpoints. Each setting change replaces the calculation worker.
-The worker transfers fractions as exact strings and stage changes reuse the
-completed results.
+Run `npm run dev` to see final results and compact summaries for all named
+stages in execution order. Each stage has its own collapsed exact details.
+Each setting change replaces the calculation worker. The worker transfers
+fractions as exact strings and expanding a stage reuses the completed results.
 
 A local headless Firefox check at 12 D6 and maximum reroll budget exercised
 rapid policy and threshold edits. The final result appeared in 428 ms from
@@ -178,9 +177,9 @@ reset, pagination, and 12-D6 rapid edits. No findings remain.
 ### Acceptance criteria for #5
 
 - [x] Express the calculator through #4's code-defined stages. Preserve configuration behavior and exact distributions at corresponding stages across 1–12 D6s, including threshold extremes, reroll policies and zero and maximum budgets.
-- [x] Let users select named stages and inspect exact distributions. Explain supported limits and retained information. Never imply grouped counts can reconstruct individual paths.
+- [x] Show named stages in order with compact summaries, expandable exact distributions and final results visible by default. Explain supported limits and retained information. Never imply grouped counts can reconstruct individual paths.
 - [x] Show actionable configuration and limit errors without stale or partial results. A valid correction restores the results.
-- [x] Verify stage selection, accessible labels, keyboard use and responsive layout. Check calculator parity against the existing pipeline and independent small cases. Run typecheck, lint, tests and build.
+- [x] Verify stage expansion, accessible labels, keyboard use and responsive layout. Check calculator parity against the existing pipeline and independent small cases. Run typecheck, lint, tests and build.
 - [x] Retire the specialized pipeline only after workbench integration and exact parity are verified. Update documentation and roadmap status.
 
 Automatic inference of equivalent states, visual chain editing, browser-provided
