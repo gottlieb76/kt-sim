@@ -10,7 +10,6 @@ const policies: Record<RerollPolicy, string> = {
 
 function App() {
   const [config, setConfig] = useState<PoolConfig>(initial)
-  const [stageIndex, setStageIndex] = useState<number | null>(null)
   const numberControl = (label: string, field: 'dice' | 'hitTarget' | 'critTarget' | 'rerolls', min: number, max: number) => (
     <label>{label}<select value={config[field]} onChange={event => {
       const value = Number(event.target.value)
@@ -44,9 +43,9 @@ function App() {
             </select></label>
             <p className="note">Up to {config.rerolls} original dice across the whole pool. Each die can be rerolled once; unused rerolls are skipped. Non-crits rerolls misses before hits.</p>
           </section>
-          <button className="reset" onClick={() => { setConfig({ ...initial }); setStageIndex(null) }}>Reset example</button>
+          <button className="reset" onClick={() => { setConfig({ ...initial }) }}>Reset example</button>
         </aside>
-        <ComposedResults config={config} stageIndex={stageIndex} onSelect={setStageIndex} />
+        <ComposedResults config={config} />
       </div>
       <footer>Probability sandbox · No saves, damage, or other Kill Team rules applied.</footer>
     </main>

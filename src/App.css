@@ -51,3 +51,10 @@ footer { margin-top: 2rem; }
 @media (max-width: 850px) { .workspace { grid-template-columns: 1fr; } .controls { max-width: none; } }
 @media (max-width: 500px) { main { padding: 1.5rem .8rem; } .panel { padding: 1rem; } .metrics { grid-template-columns: 1fr; } .bar-row { grid-template-columns: 75px 1fr 60px; gap: .5rem; } .bar-row small { grid-column: 2 / 4; } }
 .stage-pages { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }
+.stage-list { list-style: none; margin: 0; padding: 0; }
+.stage-list > li + li { border-top: 1px solid #34404e; }
+.stage-overview { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; padding: .6rem 0; }
+.stage-overview button { display: inline-flex; align-items: baseline; gap: .5rem; border: 0; background: transparent; padding: .2rem; color: #8cdec9; font-weight: 600; text-align: left; }
+.stage-overview button::before { content: ''; border: solid currentColor; border-width: 0 2px 2px 0; width: .38rem; height: .38rem; transform: rotate(-45deg); }
+.stage-overview button[aria-expanded="true"]::before { transform: rotate(45deg); }
+.stage-overview > span { color: #aebccc; font-size: .85rem; }
